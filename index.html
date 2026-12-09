@@ -1,54 +1,750 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>文化祭ポータル</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1800文化祭ツール</title>
+  <!-- Supabaseの読み込み (v2) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary-color: #2c3e50;
+      --secondary-color: #34495e;
+      --bg-color: #f4f6f7;
+      --card-bg: #ffffff;
+      --text-color: #333333;
+      --border-radius: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", meiryo, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.6;
+      padding-bottom: 40px;
+    }
+
+    /* ナビゲーションバー */
+    .navbar {
+      background-color: var(--secondary-color);
+      padding: 10px 15px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar a {
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 0.85rem;
+      padding: 5px 10px;
+      border-radius: 4px;
+      transition: background-color 0.2s;
+    }
+
+    .navbar a:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+
+    header {
+      background-color: var(--primary-color);
+      color: #ffffff;
+      padding: 1.5rem 1rem;
+      position: relative;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .header-content {
+      max-width: 1000px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .digital-clock {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      background-color: rgba(0, 0, 0, 0.25);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.9rem;
+      letter-spacing: 1px;
+      color: #00ffcc;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: #ecf0f1;
+      margin-top: 4px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 20px auto 0;
+      padding: 0 15px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        grid-template-columns: 1fr 1fr;
+      }
+      .full-width {
+        grid-column: span 2;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--border-radius);
+      padding: 20px;
+      border: 1px solid #e1e8ed;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .card h2 {
+      font-size: 1.2rem;
+      color: var(--primary-color);
+      margin-bottom: 15px;
+      border-bottom: 2px solid var(--bg-color);
+      padding-bottom: 8px;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    label {
+      font-weight: bold;
+      font-size: 0.85rem;
+      color: #555555;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #cccccc;
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+
+    button {
+      background-color: var(--primary-color);
+      color: #ffffff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: var(--secondary-color);
+    }
+
+    .list-container {
+      max-height: 350px;
+      overflow-y: auto;
+    }
+
+    .item {
+      padding: 10px;
+      border-bottom: 1px solid #eeeeee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .item:last-child {
+      border-bottom: none;
+    }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .badge-出席 { background-color: #27ae60; }
+    .badge-遅刻 { background-color: #f39c12; }
+    .badge-欠席 { background-color: #c0392b; }
+
+    .badge-todo { background-color: #7f8c8d; }
+    .badge-doing { background-color: #2980b9; }
+    .badge-done { background-color: #27ae60; }
+
+    .notice-item {
+      background-color: #f8f9fa;
+      border-left: 3px solid var(--primary-color);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .notice-date {
+      font-size: 0.75rem;
+      color: #777777;
+    }
+
+    .chat-item {
+      background-color: #ffffff;
+      border: 1px solid #e1e8ed;
+      border-radius: 4px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .chat-meta {
+      font-size: 0.75rem;
+      color: #777777;
+      margin-bottom: 4px;
+    }
+
+    .chat-image {
+      max-width: 100%;
+      max-height: 200px;
+      border-radius: 4px;
+      margin-top: 8px;
+      border: 1px solid #dddddd;
+      display: block;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .action-btn {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      width: auto;
+    }
+
+    .delete-btn {
+      background-color: #c0392b;
+    }
+    .delete-btn:hover {
+      background-color: #962d22;
+    }
+
+    /* スマホ・iPad対応のレスポンシブ設定 */
+    @media (max-width: 768px) {
+      .container {
+        grid-template-columns: 1fr !important;
+        padding: 0 10px;
+        margin-top: 10px;
+      }
+      .navbar {
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 8px;
+      }
+      .navbar a {
+        font-size: 0.8rem;
+        padding: 4px 6px;
+      }
+      input, select, textarea, button {
+        font-size: 16px !important;
+      }
+      header h1 {
+        font-size: 1.1rem;
+      }
+    }
+  </style>
 </head>
 <body>
 
-    <!-- ヘッダー（タイトル部分） -->
-    <header>
-        <h1> 文化祭 準備ポータル</h1>
-        <p>生徒・委員会専用の連絡・管理掲示板サイト</p>
-    </header>
+  <nav class="navbar">
+    <a href="#noticeSection">連絡事項</a>
+    <a href="#chatSection">チャット</a>
+    <a href="#attendanceSection">出欠登録</a>
+    <a href="#taskSection">タスク管理</a>
+  </nav>
 
-    <!-- メインコンテンツ -->
-    <main class="container">
-        
-        <!-- お知らせ・予定掲示板 -->
-        <section class="card">
-            <h2>準備スケジュール・お知らせ</h2>
-            <ul>
-                <li><strong>10/25:</strong> 物品の最終申請締め切り</li>
-                <li><strong>10/28:</strong> 全体打ち合わせ（放課後・体育館）</li>
-                <li><strong>11/02:</strong> 前日準備・会場設営</li>
-            </ul>
-        </section>
+  <header>
+    <div id="clock" class="digital-clock">00:00:00</div>
+    <div class="header-content">
+      <h1>クラス文化祭準備 ポータルサイト</h1>
+      <p>クラス用 連絡・シフト出欠・進捗写真共有ポータル</p>
+    </div>
+  </header>
 
-        <!-- メニュー一覧 -->
-        <section class="menu-grid">
-            <div class="menu-item">
-                <h3>在庫・物品管理</h3>
-                <p>備品や資材の確認・申請</p>
-                <button>開く</button>
-            </div>
+  <div class="container">
+    <!-- クラス内連絡 -->
+    <div class="card full-width" id="noticeSection">
+      <h2>クラス内連絡事項</h2>
+      <form id="noticeForm" style="margin-bottom: 15px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 8px;">
+          <input type="text" id="noticeTitle" placeholder="連絡タイトル (例: 作業場所の変更)" required style="flex: 1;">
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <input type="text" id="noticeDetail" placeholder="詳細を入力してください" required style="flex: 2;">
+          <button type="submit" style="width: auto; padding: 0 20px;">追加</button>
+        </div>
+      </form>
+      <div class="list-container" id="noticeList"></div>
+    </div>
 
-            <div class="menu-item">
-                <h3>出席・シフト確認</h3>
-                <p>当日の受付・準備のシフト</p>
-                <button>開く</button>
-            </div>
+    <!-- クラスチャット & 進捗写真投稿 -->
+    <div class="card full-width" id="chatSection">
+      <h2>クラスチャット</h2>
+      <form id="chatForm" style="margin-bottom: 15px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap;">
+          <input type="text" id="chatName" placeholder="名前" required style="width: 140px;">
+          <input type="text" id="chatMessage" placeholder="メッセージ (例: 今日の外装の仕上がりです！)" required style="flex: 1; min-width: 200px;">
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <div style="flex: 1;">
+            <label for="chatImageInput" style="display: block; margin-bottom: 2px;">画像添付 (任意):</label>
+            <input type="file" id="chatImageInput" accept="image/*" style="padding: 5px;">
+          </div>
+          <button type="submit" style="width: auto; padding: 0 25px; height: 42px; margin-top: 18px;">送信する</button>
+        </div>
+      </form>
+      <div class="list-container" id="chatList"></div>
+    </div>
 
-            <div class="menu-item">
-                <h3>チャット</h3>
-                <p>実行委員・各クラスとの連絡</p>
-                <button>開く</button>
-            </div>
-        </section>
+    <!-- シフト出欠登録 -->
+    <div class="card" id="attendanceSection">
+      <h2>シフト出欠登録 (本日のシフト)</h2>
+      <form id="attendanceForm">
+        <div>
+          <label for="studentName">氏名</label>
+          <input type="text" id="studentName" placeholder="例: 山田 太郎" required>
+        </div>
+        <div>
+          <label for="shiftTime">対象時間帯</label>
+          <select id="shiftTime" required>
+            <option value="">選択してください</option>
+            <option value="前半 (15:00-16:30)">前半 (15:00-16:30)</option>
+            <option value="後半 (16:30-18:00)">後半 (16:30-18:00)</option>
+          </select>
+        </div>
+        <div>
+          <label for="attendanceStatus">出欠状況</label>
+          <select id="attendanceStatus" required>
+            <option value="出席">出席</option>
+            <option value="遅刻">遅刻</option>
+            <option value="欠席">欠席</option>
+          </select>
+        </div>
+        <div>
+          <label for="attendanceNote">備考</label>
+          <input type="text" id="attendanceNote" placeholder="例: 部活のため30分遅刻">
+        </div>
+        <button type="submit">送信</button>
+      </form>
+    </div>
 
-    </main>
+    <!-- 出欠確認一覧 -->
+    <div class="card">
+      <h2>本日の出欠確認一覧</h2>
+      <div class="list-container" id="attendanceList"></div>
+    </div>
 
+    <!-- クラス準備タスク管理 -->
+    <div class="card full-width" id="taskSection">
+      <h2>クラス準備タスク</h2>
+      <form id="taskForm" style="flex-direction: row; gap: 10px; margin-bottom: 15px;">
+        <input type="text" id="taskInput" placeholder="新しいタスクを入力 (例: 背景用の黒画用紙の購入)" required style="flex: 1;">
+        <button type="submit" style="width: auto; padding: 0 20px;">追加</button>
+      </form>
+      <div class="list-container" id="taskList"></div>
+    </div>
+  </div>
+
+  <script>
+    // Supabaseの初期化（設定済み）
+    var SUPABASE_URL = "https://cypeacjghijhfupwwzig.supabase.co";
+    var SUPABASE_KEY = "sb_publishable_9X3D2uUwJEgbl5eduJh6FA_GDxXvAgb";
+    var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // デジタル時計（独立して常時実行）
+    function updateClock() {
+      var clockElement = document.getElementById("clock");
+      if (clockElement) {
+        var now = new Date();
+        var hours = String(now.getHours()).padStart(2, "0");
+        var minutes = String(now.getMinutes()).padStart(2, "0");
+        var seconds = String(now.getSeconds()).padStart(2, "0");
+        clockElement.textContent = hours + ":" + minutes + ":" + seconds;
+      }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    document.getElementById("clock").style.display = "block";
+
+    document.addEventListener("DOMContentLoaded", function() {
+      function getTodayString() {
+        var now = new Date();
+        var year = now.getFullYear();
+        var month = String(now.getMonth() + 1).padStart(2, "0");
+        var day = String(now.getDate()).padStart(2, "0");
+        return year + "-" + month + "-" + day;
+      }
+      var today = getTodayString();
+
+      function getTimeString() {
+        var now = new Date();
+        var hours = String(now.getHours()).padStart(2, "0");
+        var minutes = String(now.getMinutes()).padStart(2, "0");
+        return hours + ":" + minutes;
+      }
+
+      // ==========================================
+      // 1. 連絡事項 (Supabase連携)
+      // ==========================================
+      var noticeData = [];
+
+      async function fetchAndSubscribeNotices() {
+        var res = await supabaseClient.from('notices').select('*').order('created_at', { ascending: false });
+        if (res.data) noticeData = res.data;
+        renderNotices();
+
+        supabaseClient.channel('public:notices')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, async function() {
+            var updated = await supabaseClient.from('notices').select('*').order('created_at', { ascending: false });
+            if (updated.data) noticeData = updated.data;
+            renderNotices();
+          })
+          .subscribe();
+      }
+      fetchAndSubscribeNotices();
+
+      function renderNotices() {
+        var list = document.getElementById("noticeList");
+        if (!list) return;
+
+        if (noticeData.length === 0) {
+          list.innerHTML = '<p style="color: #888888; text-align: center;">連絡事項はありません</p>';
+          return;
+        }
+
+        var html = "";
+        for (var i = 0; i < noticeData.length; i++) {
+          var item = noticeData[i];
+          html += '<div class="notice-item">' +
+                    '<div>' +
+                      '<div class="notice-date">' + (item.date || '') + '</div>' +
+                      '<strong>' + item.title + '</strong>' +
+                      '<p style="font-size: 0.9rem; margin-top: 4px;">' + item.detail + '</p>' +
+                    '</div>' +
+                    '<button class="action-btn delete-btn delete-notice-btn" type="button" data-id="' + item.id + '">削除</button>' +
+                  '</div>';
+        }
+        list.innerHTML = html;
+
+        var delNoticeButtons = list.querySelectorAll(".delete-notice-btn");
+        delNoticeButtons.forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = Number(this.getAttribute("data-id"));
+            await supabaseClient.from('notices').delete().eq('id', id);
+          });
+        });
+      }
+
+      var noticeForm = document.getElementById("noticeForm");
+      if (noticeForm) {
+        noticeForm.addEventListener("submit", async function(e) {
+          e.preventDefault();
+          var titleInput = document.getElementById("noticeTitle");
+          var detailInput = document.getElementById("noticeDetail");
+
+          await supabaseClient.from('notices').insert([{
+            id: Date.now(),
+            title: titleInput.value,
+            detail: detailInput.value,
+            date: today.replace(/-/g, "/")
+          }]);
+
+          titleInput.value = "";
+          detailInput.value = "";
+        });
+      }
+
+      // ==========================================
+      // 2. チャット & 画像共有 (Supabase連携)
+      // ==========================================
+      var chatData = [];
+
+      async function fetchAndSubscribeChat() {
+        var res = await supabaseClient.from('chats').select('*').order('created_at', { ascending: false });
+        if (res.data) chatData = res.data;
+        renderChat();
+
+        supabaseClient.channel('public:chats')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, async function() {
+            var updated = await supabaseClient.from('chats').select('*').order('created_at', { ascending: false });
+            if (updated.data) chatData = updated.data;
+            renderChat();
+          })
+          .subscribe();
+      }
+      fetchAndSubscribeChat();
+
+      function renderChat() {
+        var list = document.getElementById("chatList");
+        if (!list) return;
+
+        if (chatData.length === 0) {
+          list.innerHTML = '<p style="color: #888888; text-align: center;">メッセージはありません</p>';
+          return;
+        }
+
+        var html = "";
+        for (var i = 0; i < chatData.length; i++) {
+          var item = chatData[i];
+          var imgHtml = item.image ? '<img src="' + item.image + '" class="chat-image" alt="進捗写真">' : '';
+          html += '<div class="chat-item">' +
+                    '<div>' +
+                      '<div class="chat-meta"><strong>' + item.name + '</strong> (' + (item.time || '') + ')</div>' +
+                      '<div>' + item.message + '</div>' +
+                      imgHtml +
+                    '</div>' +
+                    '<button class="action-btn delete-btn delete-chat-btn" type="button" data-id="' + item.id + '">削除</button>' +
+                  '</div>';
+        }
+        list.innerHTML = html;
+
+        var delChatButtons = list.querySelectorAll(".delete-chat-btn");
+        delChatButtons.forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = Number(this.getAttribute("data-id"));
+            await supabaseClient.from('chats').delete().eq('id', id);
+          });
+        });
+      }
+
+      var chatForm = document.getElementById("chatForm");
+      if (chatForm) {
+        chatForm.addEventListener("submit", async function(e) {
+          e.preventDefault();
+          var nameInput = document.getElementById("chatName");
+          var messageInput = document.getElementById("chatMessage");
+          var imageInput = document.getElementById("chatImageInput");
+
+          var file = imageInput.files[0];
+          if (file) {
+            var reader = new FileReader();
+            reader.onload = async function(event) {
+              await supabaseClient.from('chats').insert([{
+                id: Date.now(),
+                name: nameInput.value,
+                message: messageInput.value,
+                image: event.target.result,
+                time: getTimeString()
+              }]);
+              messageInput.value = "";
+              imageInput.value = "";
+            };
+            reader.readAsDataURL(file);
+          } else {
+            await supabaseClient.from('chats').insert([{
+              id: Date.now(),
+              name: nameInput.value,
+              message: messageInput.value,
+              image: "",
+              time: getTimeString()
+            }]);
+            messageInput.value = "";
+          }
+        });
+      }
+
+      // ==========================================
+      // 3. 出欠データ管理 (Supabase連携)
+      // ==========================================
+      var attendanceData = [];
+
+      async function fetchAndSubscribeAttendance() {
+        var res = await supabaseClient.from('attendance').select('*').order('created_at', { ascending: false });
+        if (res.data) attendanceData = res.data;
+        renderAttendance();
+
+        supabaseClient.channel('public:attendance')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, async function() {
+            var updated = await supabaseClient.from('attendance').select('*').order('created_at', { ascending: false });
+            if (updated.data) attendanceData = updated.data;
+            renderAttendance();
+          })
+          .subscribe();
+      }
+      fetchAndSubscribeAttendance();
+
+      function renderAttendance() {
+        var list = document.getElementById("attendanceList");
+        if (!list) return;
+
+        var todayList = attendanceData.filter(function(item) { return item.date === today; });
+
+        if (todayList.length === 0) {
+          list.innerHTML = '<p style="color: #888888; text-align: center;">本日の出欠登録はありません</p>';
+          return;
+        }
+
+        var html = "";
+        for (var i = 0; i < todayList.length; i++) {
+          var item = todayList[i];
+          var noteHtml = item.note ? '<br><small style="color: #888888;">備考: ' + item.note + '</small>' : '';
+          html += '<div class="item">' +
+                    '<div>' +
+                      '<strong>' + item.name + '</strong><br>' +
+                      '<small style="color: #666666;">' + item.shift + '</small>' +
+                      noteHtml +
+                    '</div>' +
+                    '<div class="btn-group">' +
+                      '<span class="badge badge-' + item.status + '">' + item.status + '</span>' +
+                      '<button class="action-btn delete-btn delete-att-btn" type="button" data-id="' + item.id + '">削除</button>' +
+                    '</div>' +
+                  '</div>';
+        }
+        list.innerHTML = html;
+
+        var delAttButtons = list.querySelectorAll(".delete-att-btn");
+        delAttButtons.forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = Number(this.getAttribute("data-id"));
+            await supabaseClient.from('attendance').delete().eq('id', id);
+          });
+        });
+      }
+
+      var attendanceForm = document.getElementById("attendanceForm");
+      if (attendanceForm) {
+        attendanceForm.addEventListener("submit", async function(e) {
+          e.preventDefault();
+          var nameInput = document.getElementById("studentName");
+          var shiftInput = document.getElementById("shiftTime");
+          var statusInput = document.getElementById("attendanceStatus");
+          var noteInput = document.getElementById("attendanceNote");
+
+          await supabaseClient.from('attendance').insert([{
+            id: Date.now(),
+            name: nameInput.value,
+            shift: shiftInput.value,
+            date: today,
+            status: statusInput.value,
+            note: noteInput.value
+          }]);
+
+          nameInput.value = "";
+          noteInput.value = "";
+        });
+      }
+
+      // ==========================================
+      // 4. タスク管理 (Supabase連携)
+      // ==========================================
+      var taskData = [];
+
+      async function fetchAndSubscribeTasks() {
+        var res = await supabaseClient.from('tasks').select('*').order('created_at', { ascending: false });
+        if (res.data) taskData = res.data;
+        renderTasks();
+
+        supabaseClient.channel('public:tasks')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async function() {
+            var updated = await supabaseClient.from('tasks').select('*').order('created_at', { ascending: false });
+            if (updated.data) taskData = updated.data;
+            renderTasks();
+          })
+          .subscribe();
+      }
+      fetchAndSubscribeTasks();
+
+      function renderTasks() {
+        var list = document.getElementById("taskList");
+        if (!list) return;
+
+        if (taskData.length === 0) {
+          list.innerHTML = '<p style="color: #888888; text-align: center;">タスクはありません</p>';
+          return;
+        }
+
+        var statusLabels = { todo: "未着手", doing: "進行中", done: "完了" };
+        var html = "";
+
+        for (var i = 0; i < taskData.length; i++) {
+          var task = taskData[i];
+          var progressBtn = task.status !== "done" ? '<button class="action-btn advance-btn" type="button" data-id="' + task.id + '" data-status="' + task.status + '">進める</button>' : '';
+
+          html += '<div class="item">' +
+                    '<div><strong>' + task.title + '</strong></div>' +
+                    '<div class="btn-group">' +
+                      '<span class="badge badge-' + task.status + '">' + statusLabels[task.status] + '</span>' +
+                      progressBtn +
+                      '<button class="action-btn delete-btn delete-task-btn" type="button" data-id="' + task.id + '">削除</button>' +
+                    '</div>' +
+                  '</div>';
+        }
+        list.innerHTML = html;
+
+        var advButtons = list.querySelectorAll(".advance-btn");
+        advButtons.forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = Number(this.getAttribute("data-id"));
+            var currentStatus = this.getAttribute("data-status");
+            var nextStatus = "doing";
+            if (currentStatus === "todo") nextStatus = "doing";
+            else if (currentStatus === "doing") nextStatus = "done";
+
+            await supabaseClient.from('tasks').update({ status: nextStatus }).eq('id', id);
+          });
+        });
+
+        var delTaskButtons = list.querySelectorAll(".delete-task-btn");
+        delTaskButtons.forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = Number(this.getAttribute("data-id"));
+            await supabaseClient.from('tasks').delete().eq('id', id);
+          });
+        });
+      }
+
+      var taskForm = document.getElementById("taskForm");
+      if (taskForm) {
+        taskForm.addEventListener("submit", async function(e) {
+          e.preventDefault();
+          var input = document.getElementById("taskInput");
+          if (input && input.value.trim() !== "") {
+            await supabaseClient.from('tasks').insert([{
+              id: Date.now(),
+              title: input.value,
+              status: "todo"
+            });
+            input.value = "";
+          }
+        });
+      }
+    });
+  </script>
 </body>
 </html>
